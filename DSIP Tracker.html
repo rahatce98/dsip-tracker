@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WD6B Dynamic Progress Tracker</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
+  
+  <!-- React & ReactDOM CDN -->
+  <script src="[https://unpkg.com/react@18/umd/react.production.min.js](https://unpkg.com/react@18/umd/react.production.min.js)" crossorigin></script>
+  <script src="[https://unpkg.com/react-dom@18/umd/react-dom.production.min.js](https://unpkg.com/react-dom@18/umd/react-dom.production.min.js)" crossorigin></script>
+  
+  <!-- Babel compiler for in-browser JSX parsing -->
+  <script src="[https://unpkg.com/@babel/standalone/babel.min.js](https://unpkg.com/@babel/standalone/babel.min.js)"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="[https://unpkg.com/lucide@latest](https://unpkg.com/lucide@latest)"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans">
+  
+  <!-- React App Mount Node -->
+  <div id="root"></div>
+
+  <!-- React Code with integrated components & cloud logic -->
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+    // Standard fallback UI icons if Lucide object is loaded
+    function Icon({ name, className = "w-5 h-5" }) {
+      useEffect(() => {
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      }, [name]);
+      return <i data-lucide={name} className={className}></i>;
+    }
+
+    const GROUPS = ['Foysal', 'Mokter', 'Custom'];
+    const DEFAULT_SEGMENTS = [
+      'Segment A', 'Segment B', 'Segment C', 'Segment D', 
+      'Segment E', 'Segment F', 'Segment G', 'Segment H', 'Segment I'
+    ];
+
+    const PIPE_CATALOG = [
+      'uPVC 200', 'uPVC 250', 'uPVC 315', 'uPVC 400', 'uPVC 455', 'uPVC 500', 'uPVC 555',
+      'uPVC Non-Conventional 200',
+      'GRP 600', 'GRP 700', 'GRP 800', 'GRP 900', 'GRP 1000', 'GRP 1100'
+    ];
+
+    const MH_DIAS = ['800', '1000', '1200', '1400', '1500'];
+    const PIT_DIAS = ['800', '1000'];
+
+    function App() {
+      const [entries, setEntries] = useState([]);
+      const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+      const [feedback, setFeedback] = useState(null);
+      const [segments, setSegments] = useState(DEFAULT_SEGMENTS);
+      const [newSegmentName, setNewSegmentName] = useState('');
+      const [group, setGroup] = useState('Foysal');
+      const [customGroup, setCustomGroup] = useState('');
+      const [selectedSegment, setSelectedSegment] = useState('Segment A');
+
+      const [pipeItems, setPipeItems] = useState([
+        { id: 'p1', roadNo: 'Road-05', dia: 'uPVC 200', boq: '1200', program: '', progress: '' }
+      ]);
+
+      const [mhItems, setMhItems] = useState([
+        { 
+          id: 'm1', 
+          roadNo: 'Road-05', 
+          mhNo: 'MH-01', 
+          dia: '1000', 
+          material: 'RCC', 
+          boq: '1',
+          phases: {
+            excavation: { program: '', progress: '' },
+            base: { program: '', progress: '' },
+            shuttering: { program: '', progress: '' },
+            topSlab: { program: '', progress: '' }
+          }
+        }
+      ]);
+
+      const [pitItems, setPitItems] = useState([
+        {
+          id: 'pt1',
+          roadNo: 'Road-05',
+          pitNo: 'IP-01',
+          dia: '800',
+          boq: '1',
+          phases: {
+            excavation: { program: '', progress: '' },
+            base: { program: '', progress: '' },
+            shuttering: { program: '', progress: '' },
+            topSlab: { program: '', progress: '' }
+          }
+        }
+      ]);
+
+      const [scItems, setScItems] = useState([
+        {
+          id: 's1',
+          roadNo: 'Road-05',
+          mhId: 'MH-01',
+          length: '6',
+          ownerConnected: 'Yes',
+          boq: '10',
+          links: {
+            pitToMh: { program: '', progress: '' },
+            houseToPit: { program: '', progress: '' }
+          }
+        }
+      ]);
+
+      const triggerFeedback = (message, type = 'success') => {
+        setFeedback({ message, type });
+        setTimeout(() => setFeedback(null), 4000);
+      };
+
+      const handleAddSegment = () => {
+        if (!newSegmentName.trim()) return;
+        const sanitized = newSegmentName.trim();
+        if (segments.includes(sanitized)) return;
+        setSegments([...segments, sanitized]);
+        setSelectedSegment(sanitized);
+        setNewSegmentName('');
+      };
+
+      const addPipeRow = () => setPipeItems([...pipeItems, { id: Date.now().toString(), roadNo: 'Road-01', dia: 'uPVC 200', boq: '100', program: '', progress: '' }]);
+      const removePipeRow = (id) => setPipeItems(pipeItems.filter(item => item.id !== id));
+
+      const addMhRow = () => setMhItems([...mhItems, {
+        id: Date.now().toString(), roadNo: 'Road-01', mhNo: `MH-${mhItems.length + 1}`, dia: '1000', material: 'RCC', boq: '1',
+        phases: { excavation: { program: '', progress: '' }, base: { program: '', progress: '' }, shuttering: { program: '', progress: '' }, topSlab: { program: '', progress: '' } }
+      }]);
+      const removeMhRow = (id) => setMhItems(mhItems.filter(item => item.id !== id));
+
+      const addPitRow = () => setPitItems([...pitItems, {
+        id: Date.now().toString(), roadNo: 'Road-01', pitNo: `IP-${pitItems.length + 1}`, dia: '800', boq: '1',
+        phases: { excavation: { program: '', progress: '' }, base: { program: '', progress: '' }, shuttering: { program: '', progress: '' }, topSlab: { program: '', progress: '' } }
+      }]);
+      const removePitRow = (id) => setPitItems(pitItems.filter(item => item.id !== id));
+
+      const addScRow = () => setScItems([...scItems, {
+        id: Date.now().toString(), roadNo: 'Road-01', mhId: 'MH-01', length: '6', ownerConnected: 'Yes', boq: '5',
+        links: { pitToMh: { program: '', progress: '' }, houseToPit: { program: '', progress: '' } }
+      }]);
+      const removeScRow = (id) => setScItems(scItems.filter(item => item.id !== id));
+
+      const handleBatchSubmit = () => {
+        const finalGroup = group === 'Custom' ? customGroup : group;
+        const working = [...entries];
+        let count = 0;
+
+        const upsertLocal = (category, roadNumber, idNumber, description, size, unit, boqVal, programVal, progressVal) => {
+          const parsedProg = programVal === '' ? 0 : parseFloat(programVal);
+          const parsedReal = progressVal === '' ? 0 : parseFloat(progressVal);
+          const parsedBoq = parseFloat(boqVal) || 0;
+
+          const key = `${finalGroup}_${selectedSegment}_${roadNumber}_${idNumber}_${category}_${description}_${size}`;
+          const foundIdx = working.findIndex(item => item.key === key);
+
+          if (foundIdx >= 0) {
+            working[foundIdx].boq = parsedBoq;
+            working[foundIdx].dailyData[date] = { program: parsedProg, progress: parsedReal };
+          } else {
+            working.push({
+              key, group: finalGroup, segment: selectedSegment, roadNo: roadNumber, idNo: idNumber,
+              category, description, diaSize: size, unit, boq: parsedBoq,
+              dailyData: { [date]: { program: parsedProg, progress: parsedReal } }
+            });
+          }
+          count++;
+        };
+
+        pipeItems.forEach(i => {
+          if (i.program !== '' || i.progress !== '') {
+            upsertLocal('Pipe Laying', i.roadNo, 'N/A', 'Pipeline Laying', i.dia, 'm', i.boq, i.program, i.progress);
+          }
+        });
+
+        mhItems.forEach(item => {
+          const phases = [
+            { key: 'excavation', desc: 'Road breaking and Exavation' },
+            { key: 'base', desc: 'Base preparation and casting' },
+            { key: 'shuttering', desc: 'Vertical wall Shuttering /Cast-in-situ installation' },
+            { key: 'topSlab', desc: 'Top slab casting and Backfilling' }
+          ];
+          phases.forEach(p => {
+            const pData = item.phases[p.key];
+            if (pData.program !== '' || pData.progress !== '') {
+              upsertLocal('Manhole', item.roadNo, item.mhNo, p.desc, `${item.dia} (${item.material})`, 'Nos', item.boq, pData.program, pData.progress);
+            }
+          });
+        });
+
+        setEntries(working);
+        triggerFeedback(`Saved entries locally for Segment: ${selectedSegment}!`);
+      };
+
+      const calculatedRows = useMemo(() => {
+        return entries.map(entry => {
+          let cumulative = 0;
+          Object.values(entry.dailyData).forEach(d => { cumulative += d.progress || 0; });
+          const remaining = Math.max(0, entry.boq - cumulative);
+          const percent = entry.boq > 0 ? ((cumulative / entry.boq) * 100).toFixed(1) : '0.0';
+          return { ...entry, cumulative, remaining, percentCompleted: percent };
+        });
+      }, [entries]);
+
+      const uniqueDates = useMemo(() => {
+        const dates = new Set();
+        entries.forEach(e => Object.keys(e.dailyData).forEach(d => dates.add(d)));
+        if (dates.size === 0) dates.add(date);
+        return Array.from(dates).sort();
+      }, [entries, date]);
+
+      const handleExport = () => {
+        let csv = "Group,Segment,Road No,Structure ID,Category,Description,Size,Unit,BOQ,Cumulative,Remaining,% Completed\n";
+        calculatedRows.forEach(r => {
+          csv += `"${r.group}","${r.segment}","${r.roadNo}","${r.idNo}","${r.category}","${r.description}","${r.diaSize}","${r.unit}",${r.boq},${r.cumulative},${r.remaining},${r.percentCompleted}%\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `WD6B_Progress_${date}.csv`;
+        a.click();
+      };
+
+      return (
+        <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+          <header className="flex flex-col md:flex-row justify-between items-center bg-slate-950 p-6 rounded-2xl border border-slate-800 shadow-md">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-blue-600 rounded-xl text-white">
+                <Icon name="activity" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold">WD6B Daily Pipeline & Structure Tracker</h1>
+                <p className="text-xs text-slate-400">Collaborative pipeline progress sheet</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 bg-slate-900 p-2 rounded-lg border border-slate-800">
+              <Icon name="calendar" className="text-slate-400 w-4 h-4" />
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="bg-transparent text-white border-none outline-none text-sm font-semibold cursor-pointer" />
+            </div>
+          </header>
+
+          <section className="bg-slate-950 p-6 rounded-2xl border border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+              <label className="text-xs font-bold uppercase text-slate-400">Supervisor Group</label>
+              <select value={group} onChange={e => setGroup(e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 mt-1">
+                {GROUPS.map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-bold uppercase text-slate-400">Active Segment</label>
+              <select value={selectedSegment} onChange={e => setSelectedSegment(e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 mt-1">
+                {segments.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold uppercase text-slate-400 block">Create Segment</span>
+                <input type="text" placeholder="e.g., Segment J" value={newSegmentName} onChange={e => setNewSegmentName(e.target.value)} className="bg-slate-950 border border-slate-800 rounded p-1 text-xs mt-1 text-white" />
+              </div>
+              <button onClick={handleAddSegment} className="bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded text-xs font-bold">Add</button>
+            </div>
+          </section>
+
+          {/* Form Content Inputs */}
+          <div className="grid grid-cols-1 gap-6">
+            
+            {/* PIPE LAYING */}
+            <div className="bg-slate-950 p-6 rounded-2xl border border-slate-800 space-y-4">
+              <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                <h3 className="font-bold flex items-center gap-2"><Icon name="ruler" className="text-blue-400" /> 1. Pipe Laying Rows</h3>
+                <button onClick={addPipeRow} className="bg-blue-600/30 text-blue-300 hover:bg-blue-600/50 border border-blue-800 px-3 py-1 rounded text-xs font-bold">+ Add Line</button>
+              </div>
+              {pipeItems.map((item, idx) => (
+                <div key={item.id} className="grid grid-cols-1 md:grid-cols-6 gap-3 bg-slate-900/40 p-3 rounded-lg border border-slate-800/85 items-end">
+                  <input type="text" value={item.roadNo} onChange={e => { const copy = [...pipeItems]; copy[idx].roadNo = e.target.value; setPipeItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs" placeholder="Road No" />
+                  <select value={item.dia} onChange={e => { const copy = [...pipeItems]; copy[idx].dia = e.target.value; setPipeItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs">
+                    {PIPE_CATALOG.map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                  <input type="number" value={item.boq} onChange={e => { const copy = [...pipeItems]; copy[idx].boq = e.target.value; setPipeItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs" placeholder="BOQ Total" />
+                  <input type="number" value={item.program} onChange={e => { const copy = [...pipeItems]; copy[idx].program = e.target.value; setPipeItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs text-emerald-400" placeholder="Target" />
+                  <input type="number" value={item.progress} onChange={e => { const copy = [...pipeItems]; copy[idx].progress = e.target.value; setPipeItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs text-blue-400" placeholder="Achieved" />
+                  <button onClick={() => removePipeRow(item.id)} className="text-rose-500 hover:text-rose-400 text-xs">Delete</button>
+                </div>
+              ))}
+            </div>
+
+            {/* MANHOLES */}
+            <div className="bg-slate-950 p-6 rounded-2xl border border-slate-800 space-y-4">
+              <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                <h3 className="font-bold flex items-center gap-2"><Icon name="box" className="text-emerald-400" /> 2. Manhole Structure Rows</h3>
+                <button onClick={addMhRow} className="bg-emerald-600/30 text-emerald-300 hover:bg-emerald-600/50 border border-emerald-800 px-3 py-1 rounded text-xs font-bold">+ Add Manhole</button>
+              </div>
+              {mhItems.map((item, idx) => (
+                <div key={item.id} className="bg-slate-900/30 p-4 rounded-xl border border-slate-800/80 space-y-4">
+                  <div className="grid grid-cols-5 gap-3">
+                    <input type="text" value={item.roadNo} onChange={e => { const copy = [...mhItems]; copy[idx].roadNo = e.target.value; setMhItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs" placeholder="Road No" />
+                    <input type="text" value={item.mhNo} onChange={e => { const copy = [...mhItems]; copy[idx].mhNo = e.target.value; setMhItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs" placeholder="MH ID" />
+                    <select value={item.dia} onChange={e => { const copy = [...mhItems]; copy[idx].dia = e.target.value; setMhItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs">
+                      {MH_DIAS.map(d => <option key={d} value={d}>{d} mm</option>)}
+                    </select>
+                    <select value={item.material} onChange={e => { const copy = [...mhItems]; copy[idx].material = e.target.value; setMhItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs">
+                      <option value="RCC">RCC</option>
+                      <option value="GRP">GRP</option>
+                    </select>
+                    <input type="number" value={item.boq} onChange={e => { const copy = [...mhItems]; copy[idx].boq = e.target.value; setMhItems(copy); }} className="bg-slate-950 p-1.5 rounded text-xs" placeholder="BOQ" />
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-800">
+                    {['excavation', 'base', 'shuttering', 'topSlab'].map(phKey => (
+                      <div key={phKey} className="bg-slate-950 p-2 rounded border border-slate-800 text-xs">
+                        <span className="capitalize block text-[10px] text-slate-400 mb-1">{phKey} Stage</span>
+                        <div className="flex gap-1">
+                          <input type="number" placeholder="Target" value={item.phases[phKey].program} onChange={e => { const copy = [...mhItems]; copy[idx].phases[phKey].program = e.target.value; setMhItems(copy); }} className="bg-slate-900 border border-slate-800 text-center rounded p-1 w-full text-[10px]" />
+                          <input type="number" placeholder="Progress" value={item.phases[phKey].progress} onChange={e => { const copy = [...mhItems]; copy[idx].phases[phKey].progress = e.target.value; setMhItems(copy); }} className="bg-slate-900 border border-slate-800 text-center rounded p-1 w-full text-[10px] font-bold text-emerald-400" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+          </div>
+
+          <div className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex justify-between items-center shadow-lg">
+            <span className="text-xs text-slate-400">Saving details for Supervisor: <strong className="text-indigo-400">{group}</strong></span>
+            <button onClick={handleBatchSubmit} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg text-xs transition-transform active:scale-95">Save Segment Log</button>
+          </div>
+
+          <section className="bg-slate-950 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+            <div className="p-4 border-b border-slate-800 flex justify-between items-center">
+              <h2 className="font-bold flex items-center gap-2"><Icon name="file-spreadsheet" className="text-emerald-500" /> Progress Grid</h2>
+              <button onClick={handleExport} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded text-xs">Download CSV</button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-slate-900 text-slate-300">
+                    <th className="p-3 border-r border-slate-800">Group</th>
+                    <th className="p-3 border-r border-slate-800">Segment</th>
+                    <th className="p-3 border-r border-slate-800">Road No</th>
+                    <th className="p-3 border-r border-slate-800">Structure ID</th>
+                    <th className="p-3 border-r border-slate-800">Category</th>
+                    <th className="p-3 border-r border-slate-800">Phase Description</th>
+                    <th className="p-3 border-r border-slate-800">Dia/Size</th>
+                    <th className="p-3 text-right">BOQ</th>
+                    <th className="p-3 text-right">Cumulative</th>
+                    <th className="p-3 text-right">Remaining</th>
+                    <th className="p-3 text-center">% Done</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-850">
+                  {calculatedRows.map((r, idx) => (
+                    <tr key={idx} className="hover:bg-slate-900/30">
+                      <td className="p-3 font-semibold text-slate-200">{r.group}</td>
+                      <td className="p-3">{r.segment}</td>
+                      <td className="p-3">{r.roadNo}</td>
+                      <td className="p-3">{r.idNo}</td>
+                      <td className="p-3">{r.category}</td>
+                      <td className="p-3">{r.description}</td>
+                      <td className="p-3 text-slate-400">{r.diaSize}</td>
+                      <td className="p-3 text-right">{r.boq}</td>
+                      <td className="p-3 text-
