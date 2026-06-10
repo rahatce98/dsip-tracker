@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WD6B Dynamic Progress Tracker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0a0e1a;
+            --bg-card: #111827;
+            --bg-input: #1a1f2e;
+            --border: #1f2937;
+            --text-primary: #e5e7eb;
+            --text-secondary: #9ca3af;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-purple: #8b5cf6;
+            --accent-cyan: #06b6d4;
+            --pending: #f59e0b;
+            --complete: #10b981;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            background: var(--bg-dark); 
+            color: var(--text-primary); 
+            line-height: 1.6; 
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        .logo { font-size: 24px; font-weight: 700; color: var(--accent-blue); }
+        .badge { background: var(--accent-purple); padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+        .working-date { display: flex; align-items: center; gap: 8px; background: var(--bg-card); padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); }
+        .working-date input { background: transparent; border: none; color: var(--text-primary); font-size: 14px; font-family: inherit; }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 4px; background: var(--bg-card); padding: 4px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--border); }
+        .tab-btn { 
+            padding: 10px 24px; 
+            border: none; 
+            background: transparent; 
+            color: var(--text-secondary); 
+            cursor: pointer; 
+            border-radius: 8px; 
+            font-size: 14px; 
+            font-weight: 500; 
+            transition: all 0.2s; 
+        }
+        .tab-btn:hover { color: var(--text-primary); }
+        .tab-btn.active { background: var(--accent-blue); color: white; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Cards */
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+        .card-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+        .card-title .icon { font-size: 18px; }
+
+        /* Buttons */
+        .btn { 
+            padding: 8px 16px; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-size: 13px; 
+            font-weight: 500; 
+            display: inline-flex; 
+            align-items: center; 
+            gap: 6px; 
+            transition: all 0.2s; 
+        }
+        .btn-primary { background: var(--accent-blue); color: white; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-success { background: var(--accent-green); color: white; }
+        .btn-success:hover { background: #059669; }
+        .btn-amber { background: var(--accent-amber); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); }
+        .btn-outline:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        .btn-danger { background: var(--accent-red); color: white; padding: 6px 10px; }
+
+        /* Forms */
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .form-group { display: flex; flex-direction: column; gap: 4px; }
+        .form-group label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; }
+        .form-group input, .form-group select { 
+            background: var(--bg-input); 
+            border: 1px solid var(--border); 
+            color: var(--text-primary); 
+            padding: 8px 12px; 
+            border-radius: 8px; 
+            font-size: 13px; 
+            font-family: inherit; 
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--accent-blue); }
+
+        /* Phase Cards */
+        .phases-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+        .phase-card { 
+            background: var(--bg-input); 
+            border: 1px solid var(--border); 
+            border-radius: 10px; 
+            padding: 14px; 
+            transition: border-color 0.2s; 
+        }
+        .phase-card:hover { border-color: var(--accent-blue); }
+        .phase-card .phase-title { font-size: 12px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+        .phase-card .phase-title .num { color: var(--accent-cyan); font-weight: 700; }
+        .phase-status { display: flex; gap: 8px; }
+        .status-btn { 
+            flex: 1; 
+            padding: 8px; 
+            border: 1px solid var(--border); 
+            background: var(--bg-card); 
+            color: var(--text-secondary); 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-size: 12px; 
+            font-weight: 500; 
+            transition: all 0.2s; 
+        }
+        .status-btn:hover { border-color: var(--text-secondary); color: var(--text-primary); }
+        .status-btn.pending { border-color: var(--pending); color: var(--pending); }
+        .status-btn.pending.active { background: var(--pending); color: white; }
+        .status-btn.complete { border-color: var(--complete); color: var(--complete); }
+        .status-btn.complete.active { background: var(--complete); color: white; }
+
+        /* Row Item */
+        .row-item { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+        .row-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+        .row-actions { display: flex; gap: 8px; }
+
+        /* Scope Bar */
+        .scope-bar { 
+            background: var(--bg-card); 
+            border: 1px solid var(--border); 
+            border-radius: 8px; 
+            padding: 12px 16px; 
+            margin-bottom: 20px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            flex-wrap: wrap; 
+            gap: 10px; 
+            font-size: 13px; 
+            color: var(--text-secondary); 
+        }
+        .scope-bar strong { color: var(--accent-cyan); }
+
+        /* Dashboard */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+        .stat-value { font-size: 32px; font-weight: 700; margin-bottom: 4px; }
+        .stat-label { font-size: 13px; color: var(--text-secondary); }
+        .stat-card.blue { border-color: var(--accent-blue); }
+        .stat-card.blue .stat-value { color: var(--accent-blue); }
+        .stat-card.green { border-color: var(--accent-green); }
+        .stat-card.green .stat-value { color: var(--accent-green); }
+        .stat-card.amber { border-color: var(--accent-amber); }
+        .stat-card.amber .stat-value { color: var(--accent-amber); }
+        .stat-card.purple { border-color: var(--accent-purple); }
+        .stat-card.purple .stat-value { color: var(--accent-purple); }
+
+        /* Table */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th, .data-table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        .data-table th { color: var(--text-secondary); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; background: var(--bg-input); }
+        .data-table tr:hover { background: var(--bg-input); }
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; display: inline-block; }
+        .status-badge.pending { background: rgba(245, 158, 11, 0.15); color: var(--pending); }
+        .status-badge.complete { background: rgba(16, 185, 129, 0.15); color: var(--complete); }
+        .status-badge.in-progress { background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); }
+
+        .progress-bar { width: 100%; height: 6px; background: var(--bg-input); border-radius: 3px; overflow: hidden; }
+        .progress-bar .fill { height: 100%; background: var(--accent-green); border-radius: 3px; transition: width 0.3s; }
+
+        /* Toast */
+        .toast { 
+            position: fixed; 
+            bottom: 20px; 
+            right: 20px; 
+            background: var(--accent-green); 
+            color: white; 
+            padding: 12px 20px; 
+            border-radius: 8px; 
+            font-size: 14px; 
+            font-weight: 500; 
+            transform: translateY(100px); 
+            opacity: 0; 
+            transition: all 0.3s; 
+            z-index: 1000; 
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .form-row { grid-template-columns: 1fr; }
+            .phases-grid { grid-template-columns: 1fr; }
+            .header { flex-direction: column; align-items: flex-start; }
+            .tabs { flex-wrap: wrap; }
+            .tab-btn { flex: 1; min-width: 120px; }
+        }
+
+        .hidden { display: none !important; }
+
+        .save-bar { 
+            position: sticky; 
+            bottom: 0; 
+            background: var(--bg-dark); 
+            padding: 16px 0; 
+            border-top: 1px solid var(--border); 
+            margin-top: 20px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            flex-wrap: wrap; 
+            gap: 10px; 
+        }
+
+        .segment-badge { background: var(--accent-purple); padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+
+        .other-input { margin-top: 8px; }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-left">
+                <div class="logo">⚡ WD6B Dynamic Progress Tracker</div>
+                <span class="badge">Comprehensive Multi-Item Panel</span>
+            </div>
+            <div class="working-date">
+                <span>📅 WORKING DATE:</span>
+                <input type="date" id="workingDate" value="2026-06-10">
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('entry')">📝 Data Entry</button>
+            <button class="tab-btn" onclick="switchTab('dashboard')">📊 Detailed Dashboard</button>
+        </div>
+
+        <!-- Data Entry Tab -->
+        <div id="entryTab" class="tab-content active">
+            <!-- Section 1: Scope -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><span class="icon">🌐</span> 1. SEGMENT AND SUPERVISING SCOPE</div>
+                    <span style="font-size:12px;color:var(--text-secondary)">Select segment A to P for tracking</span>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>SUPERVISING GROUP</label>
+                        <select id="supervisingGroup">
+                            <option value="Foysal">Foysal</option>
+                            <option value="Team-A">Team-A</option>
+                            <option value="Team-B">Team-B</option>
+                            <option value="Team-C">Team-C</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>ACTIVE SEGMENT SCOPE</label>
+                        <select id="activeSegment" onchange="updateScopeBar()">
+                            <option value="Segment A">Segment A</option>
+                            <option value="Segment B">Segment B</option>
+                            <option value="Segment C">Segment C</option>
+                            <option value="Segment D">Segment D</option>
+                            <option value="Segment E">Segment E</option>
+                            <option value="Segment F">Segment F</option>
+                            <option value="Segment G">Segment G</option>
+                            <option value="Segment H">Segment H</option>
+                            <option value="Segment I">Segment I</option>
+                            <option value="Segment J">Segment J</option>
+                            <option value="Segment K">Segment K</option>
+                            <option value="Segment L">Segment L</option>
+                            <option value="Segment M">Segment M</option>
+                            <option value="Segment N">Segment N</option>
+                            <option value="Segment O">Segment O</option>
+                            <option value="Segment P">Segment P</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="scope-bar">
+                <div>⭐ Active Scope: Supervising Group <strong id="scopeGroup">Foysal</strong> | Selected Scope Segment <strong id="scopeSegment">Segment A</strong> | Recording Date: <strong id="scopeDate">2026-06-10</strong></div>
+                <button class="btn btn-success" onclick="saveAllData()">💾 Save Active Segment Work Matrix</button>
+            </div>
+
+            <!-- Section 2: Pipe Laying -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><span class="icon">🔗</span> 1. Pipe Laying Lines</div>
+                    <button class="btn btn-primary btn-sm" onclick="addPipeRow()">+ Add Pipe Diameter/Road Row</button>
+                </div>
+                <div id="pipeRows"></div>
+            </div>
+
+            <!-- Section 3: Manhole -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><span class="icon">🏗️</span> 2. Manhole Structure Rows</div>
+                    <button class="btn btn-success btn-sm" onclick="addManholeRow()">+ Add Manhole / Road Row</button>
+                </div>
+                <div id="manholeRows"></div>
+            </div>
+
+            <!-- Section 4: Inspection Pit -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><span class="icon">🧱</span> 3. Inspection Pit Rows</div>
+                    <button class="btn btn-amber btn-sm" onclick="addInspectionPitRow()">+ Add Inspection Pit / Road Row</button>
+                </div>
+                <div id="inspectionPitRows"></div>
+            </div>
+
+            <!-- Section 5: Service Connection -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><span class="icon">🏠</span> 4. Service Connection Rows</div>
+                    <button class="btn btn-primary btn-sm" onclick="addConnectionRow()">+ Add Connection Row</button>
+                </div>
+                <div id="connectionRows"></div>
+            </div>
+
+            <div class="save-bar">
+                <div style="font-size:13px;color:var(--text-secondary)">
+                    ⭐ Active Scope: Supervising Group <strong id="bottomScopeGroup">Foysal</strong> | Selected Scope Segment <strong id="bottomScopeSegment">Segment A</strong> | Recording Date: <strong id="bottomScopeDate">2026-06-10</strong>
+                </div>
+                <button class="btn btn-success" onclick="saveAllData()">💾 Save Active Segment Work Matrix</button>
+            </div>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboardTab" class="tab-content">
+            <div class="stats-grid">
+                <div class="stat-card blue">
+                    <div class="stat-value" id="dashTotalItems">0</div>
+                    <div class="stat-label">Total Items</div>
+                </div>
+                <div class="stat-card green">
+                    <div class="stat-value" id="dashCompleted">0</div>
+                    <div class="stat-label">Completed</div>
+                </div>
+                <div class="stat-card amber">
+                    <div class="stat-value" id="dashPending">0</div>
+                    <div class="stat-label">Pending / In Progress</div>
+                </div>
+                <div class="stat-card purple">
+                    <div class="stat-value" id="dashOverallProgress">0%</div>
+                    <div class="stat-label">Overall Progress</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><span class="icon">📋</span> Active Database Registry</div>
+                    <div style="display:flex;gap:10px;">
+                        <button class="btn btn-success btn-sm" onclick="exportToExcel()">📥 Download Excel (CSV)</button>
+                        <button class="btn btn-outline btn-sm" onclick="refreshDashboard()">🔄 Refresh</button>
+                    </div>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table class="data-table" id="registryTable">
+                        <thead>
+                            <tr>
+                                <th>Group</th>
+                                <th>Segment</th>
+                                <th>Road No</th>
+                                <th>Structure ID</th>
+                                <th>Category</th>
+                                <th>Work Phase Description</th>
+                                <th>Dia / Size</th>
+                                <th>Unit</th>
+                                <th>BOQ</th>
+                                <th>Cumul.</th>
+                                <th>Rem.</th>
+                                <th>% Completed</th>
+                                <th>Phase Status</th>
+                                <th>Progress</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><span class="icon">📊</span> Segment Summary</div>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table class="data-table" id="summaryTable">
+                        <thead>
+                            <tr>
+                                <th>Segment</th>
+                                <th>Pipe Laying (m)</th>
+                                <th>Manholes</th>
+                                <th>Inspection Pits</th>
+                                <th>Connections</th>
+                                <th>Overall %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summaryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Data saved successfully!</div>
+
+    <script>
+        // ===================== DATA STORE =====================
+        let appData = {
+            supervisingGroup: 'Foysal',
+            activeSegment: 'Segment A',
+            workingDate: '2026-06-10',
+            pipeRows: [],
+            manholeRows: [],
+            inspectionPitRows: [],
+            connectionRows: []
+        };
+
+        const pipeOptions = [
+            {value:'NC-200', label:'NC-200'},
+            {value:'200', label:'200'},
+            {value:'250', label:'250'},
+            {value:'315', label:'315'},
+            {value:'355', label:'355'},
+            {value:'400', label:'400'},
+            {value:'450', label:'450'},
+            {value:'500', label:'500'},
+            {value:'GRP-600', label:'GRP 600'},
+            {value:'OTHER', label:'Other (Custom)'}
+        ];
+
+        // Load from localStorage
+        function loadData() {
+            const saved = localStorage.getItem('wd6b_data');
+            if (saved) {
+                appData = JSON.parse(saved);
+                document.getElementById('supervisingGroup').value = appData.supervisingGroup;
+                document.getElementById('activeSegment').value = appData.activeSegment;
+                document.getElementById('workingDate').value = appData.workingDate;
+                renderAllRows();
+            } else {
+                addPipeRow({roadNo:'Road-05', pipeDia:'NC-200', pipeDiaOther:'', boq:1200, dailyProgBefore:'', dailyProgAfter:''});
+                addManholeRow({roadNo:'Road-05', manholeId:'MH-01', dia:'1000', material:'RCC', boq:1, phases:[0,0,0,0]});
+                addInspectionPitRow({roadNo:'Road-05', pitId:'IP-01', dia:'800', boq:1, phases:[0,0,0,0]});
+                addConnectionRow({roadNo:'Road-05', targetId:'MH-01', length:6, sewerConnected:'Yes', boq:10, progTarget:'', progAct:'', progTargetB:'', progActB:''});
+            }
+            updateScopeBar();
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('wd6b_data', JSON.stringify(appData));
+        }
+
+        // ===================== TABS =====================
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tab + 'Tab').classList.add('active');
+            if (tab === 'dashboard') refreshDashboard();
+        }
+
+        // ===================== SCOPE =====================
+        function updateScopeBar() {
+            appData.supervisingGroup = document.getElementById('supervisingGroup').value;
+            appData.activeSegment = document.getElementById('activeSegment').value;
+            appData.workingDate = document.getElementById('workingDate').value;
+
+            document.getElementById('scopeGroup').textContent = appData.supervisingGroup;
+            document.getElementById('scopeSegment').textContent = appData.activeSegment;
+            document.getElementById('scopeDate').textContent = appData.workingDate;
+            document.getElementById('bottomScopeGroup').textContent = appData.supervisingGroup;
+            document.getElementById('bottomScopeSegment').textContent = appData.activeSegment;
+            document.getElementById('bottomScopeDate').textContent = appData.workingDate;
+            saveToStorage();
+        }
+
+        document.getElementById('supervisingGroup').addEventListener('change', updateScopeBar);
+        document.getElementById('activeSegment').addEventListener('change', updateScopeBar);
+        document.getElementById('workingDate').addEventListener('change', updateScopeBar);
+
+        // ===================== PIPE LAYING =====================
+        function addPipeRow(data) {
+            const id = Date.now() + Math.random();
+            const row = data || {id, roadNo:'', pipeDia:'', pipeDiaOther:'', boq:'', dailyProgBefore:'', dailyProgAfter:''};
+            if (!data) { row.id = id; appData.pipeRows.push(row); }
+            else if (!row.id) row.id = id;
+            renderPipeRows();
+            saveToStorage();
+        }
+
+        function getPipeOptionsHtml(selected) {
+            return pipeOptions.map(o => `<option value="${o.value}" ${selected===o.value?'selected':''}>${o.label}</option>`).join('');
+        }
+
+        function renderPipeRows() {
+            const container = document.getElementById('pipeRows');
+            container.innerHTML = appData.pipeRows.map((row, idx) => {
+                const showOther = row.pipeDia === 'OTHER';
+                return `
+                <div class="row-item" data-id="${row.id}">
+                    <div class="row-header">
+                        <div class="form-row" style="flex:1;margin:0;">
+                            <div class="form-group">
+                                <label>ROAD NO</label>
+                                <input type="text" value="${row.roadNo}" onchange="updatePipe(${idx},'roadNo',this.value)" placeholder="Road-05">
+                            </div>
+                            <div class="form-group">
+                                <label>PIPE DIA / STYLE</label>
+                                <select onchange="updatePipe(${idx},'pipeDia',this.value); renderPipeRows();">
+                                    <option value="">Select</option>
+                                    ${getPipeOptionsHtml(row.pipeDia)}
+                                </select>
+                                ${showOther ? `<input type="text" class="other-input" value="${row.pipeDiaOther||''}" onchange="updatePipe(${idx},'pipeDiaOther',this.value)" placeholder="Enter custom diameter" style="margin-top:6px;">` : ''}
+                            </div>
+                            <div class="form-group">
+                                <label>BOQ (M)</label>
+                                <input type="number" value="${row.boq}" onchange="updatePipe(${idx},'boq',this.value)" placeholder="1200">
+                            </div>
+                            <div class="form-group">
+                                <label>DAILY PROGRAM (M) - Before Work</label>
+                                <input type="number" value="${row.dailyProgBefore}" onchange="updatePipe(${idx},'dailyProgBefore',this.value)" placeholder="Before Work">
+                            </div>
+                            <div class="form-group">
+                                <label>DAILY PROGRESS (M) - After Work</label>
+                                <input type="number" value="${row.dailyProgAfter}" onchange="updatePipe(${idx},'dailyProgAfter',this.value)" placeholder="After Work">
+                            </div>
+                        </div>
+                        <div class="row-actions">
+                            <button class="btn btn-danger btn-sm" onclick="deletePipe(${idx})">🗑️</button>
+                        </div>
+                    </div>
+                </div>
+            `}).join('');
+        }
+
+        function updatePipe(idx, field, value) {
+            appData.pipeRows[idx][field] = value;
+            saveToStorage();
+        }
+        function deletePipe(idx) {
+            appData.pipeRows.splice(idx, 1);
+            renderPipeRows();
+            saveToStorage();
+        }
+
+        // ===================== MANHOLE =====================
+        const manholePhases = [
+            {num:'1', name:'Road Breaking & Excavation', icon:'🔨'},
+            {num:'2', name:'Base Prep & Casting', icon:'🏗️'},
+            {num:'3', name:'Wall Shuttering/Inst.', icon:'🧱'},
+            {num:'4', name:'Top Slab & Backfill', icon:'🔝'}
+        ];
+
+        function addManholeRow(data) {
+            const id = Date.now() + Math.random();
+            const row = data || {id, roadNo:'', manholeId:'', dia:'', material:'RCC', boq:'', phases:[0,0,0,0]};
+            if (!data) { row.id = id; appData.manholeRows.push(row); }
+            else if (!row.id) row.id = id;
+            renderManholeRows();
+            saveToStorage();
+        }
+
+        function renderManholeRows() {
+            const container = document.getElementById('manholeRows');
+            container.innerHTML = appData.manholeRows.map((row, idx) => `
+                <div class="row-item" data-id="${row.id}">
+                    <div class="row-header">
+                        <div class="form-row" style="flex:1;margin:0;">
+                            <div class="form-group">
+                                <label>ROAD NUMBER</label>
+                                <input type="text" value="${row.roadNo}" onchange="updateManhole(${idx},'roadNo',this.value)" placeholder="Road-05">
+                            </div>
+                            <div class="form-group">
+                                <label>MANHOLE ID</label>
+                                <input type="text" value="${row.manholeId}" onchange="updateManhole(${idx},'manholeId',this.value)" placeholder="MH-01">
+                            </div>
+                            <div class="form-group">
+                                <label>DIA (MM)</label>
+                                <select onchange="updateManhole(${idx},'dia',this.value)">
+                                    <option value="">Select</option>
+                                    <option value="600" ${row.dia==='600'?'selected':''}>600</option>
+                                    <option value="800" ${row.dia==='800'?'selected':''}>800</option>
+                                    <option value="1000" ${row.dia==='1000'?'selected':''}>1000</option>
+                                    <option value="1200" ${row.dia==='1200'?'selected':''}>1200</option>
+                                    <option value="1500" ${row.dia==='1500'?'selected':''}>1500</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>MATERIAL</label>
+                                <select onchange="updateManhole(${idx},'material',this.value)">
+                                    <option value="RCC" ${row.material==='RCC'?'selected':''}>RCC</option>
+                                    <option value="Brick" ${row.material==='Brick'?'selected':''}>Brick</option>
+                                    <option value="Precast" ${row.material==='Precast'?'selected':''}>Precast</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>STRUCTURE BOQ (NOS)</label>
+                                <input type="number" value="${row.boq}" onchange="updateManhole(${idx},'boq',this.value)" placeholder="1">
+                            </div>
+                        </div>
+                        <div class="row-actions">
+                            <button class="btn btn-danger btn-sm" onclick="deleteManhole(${idx})">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="phases-grid">
+                        ${manholePhases.map((ph, pidx) => `
+                            <div class="phase-card">
+                                <div class="phase-title"><span class="num">${ph.num}.</span> ${ph.icon} ${ph.name}</div>
+                                <div class="phase-status">
+                                    <button class="status-btn pending ${row.phases[pidx]===1?'active':''}" onclick="setManholePhase(${idx},${pidx},1)">⏳ Pending</button>
+                                    <button class="status-btn complete ${row.phases[pidx]===2?'active':''}" onclick="setManholePhase(${idx},${pidx},2)">✅ Complete</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateManhole(idx, field, value) {
+            appData.manholeRows[idx][field] = value;
+            saveToStorage();
+        }
+        function setManholePhase(rowIdx, phaseIdx, status) {
+            appData.manholeRows[rowIdx].phases[phaseIdx] = status;
+            renderManholeRows();
+            saveToStorage();
+        }
+        function deleteManhole(idx) {
+            appData.manholeRows.splice(idx, 1);
+            renderManholeRows();
+            saveToStorage();
+        }
+
+        // ===================== INSPECTION PIT =====================
+        const pitPhases = [
+            {num:'1', name:'Road Breaking & Excavation', icon:'🔨'},
+            {num:'2', name:'Base Prep & Casting', icon:'🏗️'},
+            {num:'3', name:'Wall Shuttering/Inst.', icon:'🧱'},
+            {num:'4', name:'Top Slab & Backfill', icon:'🔝'}
+        ];
+
+        function addInspectionPitRow(data) {
+            const id = Date.now() + Math.random();
+            const row = data || {id, roadNo:'', pitId:'', dia:'', boq:'', phases:[0,0,0,0]};
+            if (!data) { row.id = id; appData.inspectionPitRows.push(row); }
+            else if (!row.id) row.id = id;
+            renderInspectionPitRows();
+            saveToStorage();
+        }
+
+        function renderInspectionPitRows() {
+            const container = document.getElementById('inspectionPitRows');
+            container.innerHTML = appData.inspectionPitRows.map((row, idx) => `
+                <div class="row-item" data-id="${row.id}">
+                    <div class="row-header">
+                        <div class="form-row" style="flex:1;margin:0;">
+                            <div class="form-group">
+                                <label>ROAD NUMBER</label>
+                                <input type="text" value="${row.roadNo}" onchange="updatePit(${idx},'roadNo',this.value)" placeholder="Road-05">
+                            </div>
+                            <div class="form-group">
+                                <label>INSPECTION PIT ID</label>
+                                <input type="text" value="${row.pitId}" onchange="updatePit(${idx},'pitId',this.value)" placeholder="IP-01">
+                            </div>
+                            <div class="form-group">
+                                <label>DIAMETER (MM)</label>
+                                <select onchange="updatePit(${idx},'dia',this.value)">
+                                    <option value="">Select</option>
+                                    <option value="400" ${row.dia==='400'?'selected':''}>400</option>
+                                    <option value="600" ${row.dia==='600'?'selected':''}>600</option>
+                                    <option value="800" ${row.dia==='800'?'selected':''}>800</option>
+                                    <option value="1000" ${row.dia==='1000'?'selected':''}>1000</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>PIT BOQ (NOS)</label>
+                                <input type="number" value="${row.boq}" onchange="updatePit(${idx},'boq',this.value)" placeholder="1">
+                            </div>
+                        </div>
+                        <div class="row-actions">
+                            <button class="btn btn-danger btn-sm" onclick="deletePit(${idx})">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="phases-grid">
+                        ${pitPhases.map((ph, pidx) => `
+                            <div class="phase-card">
+                                <div class="phase-title"><span class="num">${ph.num}.</span> ${ph.icon} ${ph.name}</div>
+                                <div class="phase-status">
+                                    <button class="status-btn pending ${row.phases[pidx]===1?'active':''}" onclick="setPitPhase(${idx},${pidx},1)">⏳ Pending</button>
+                                    <button class="status-btn complete ${row.phases[pidx]===2?'active':''}" onclick="setPitPhase(${idx},${pidx},2)">✅ Complete</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updatePit(idx, field, value) {
+            appData.inspectionPitRows[idx][field] = value;
+            saveToStorage();
+        }
+        function setPitPhase(rowIdx, phaseIdx, status) {
+            appData.inspectionPitRows[rowIdx].phases[phaseIdx] = status;
+            renderInspectionPitRows();
+            saveToStorage();
+        }
+        function deletePit(idx) {
+            appData.inspectionPitRows.splice(idx, 1);
+            renderInspectionPitRows();
+            saveToStorage();
+        }
+
+        // ===================== SERVICE CONNECTION =====================
+        function addConnectionRow(data) {
+            const id = Date.now() + Math.random();
+            const row = data || {id, roadNo:'', targetId:'', length:'', sewerConnected:'Yes', boq:'', progTarget:'', progAct:'', progTargetB:'', progActB:''};
+            if (!data) { row.id = id; appData.connectionRows.push(row); }
+            else if (!row.id) row.id = id;
+            renderConnectionRows();
+            saveToStorage();
+        }
+
+        function renderConnectionRows() {
+            const container = document.getElementById('connectionRows');
+            container.innerHTML = appData.connectionRows.map((row, idx) => `
+                <div class="row-item" data-id="${row.id}">
+                    <div class="row-header">
+                        <div class="form-row" style="flex:1;margin:0;">
+                            <div class="form-group">
+                                <label>ROAD NUMBER</label>
+                                <input type="text" value="${row.roadNo}" onchange="updateConn(${idx},'roadNo',this.value)" placeholder="Road-05">
+                            </div>
+                            <div class="form-group">
+                                <label>TARGET STRUCTURE ID</label>
+                                <input type="text" value="${row.targetId}" onchange="updateConn(${idx},'targetId',this.value)" placeholder="MH-01">
+                            </div>
+                            <div class="form-group">
+                                <label>LENGTH (M)</label>
+                                <input type="number" value="${row.length}" onchange="updateConn(${idx},'length',this.value)" placeholder="6">
+                            </div>
+                            <div class="form-group">
+                                <label>SEWER CONNECTED?</label>
+                                <select onchange="updateConn(${idx},'sewerConnected',this.value)">
+                                    <option value="Yes" ${row.sewerConnected==='Yes'?'selected':''}>Yes</option>
+                                    <option value="No" ${row.sewerConnected==='No'?'selected':''}>No</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>BOQ (NOS)</label>
+                                <input type="number" value="${row.boq}" onchange="updateConn(${idx},'boq',this.value)" placeholder="10">
+                            </div>
+                        </div>
+                        <div class="row-actions">
+                            <button class="btn btn-danger btn-sm" onclick="deleteConn(${idx})">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="phases-grid" style="grid-template-columns: repeat(2, 1fr);">
+                        <div class="phase-card">
+                            <div class="phase-title">🌀 A. Service Pit to Manhole Connection Link</div>
+                            <div class="form-row" style="margin:0;">
+                                <div class="form-group">
+                                    <label>Prog Target</label>
+                                    <input type="number" value="${row.progTarget}" onchange="updateConn(${idx},'progTarget',this.value)">
+                                </div>
+                                <div class="form-group">
+                                    <label>Progress Act</label>
+                                    <input type="number" value="${row.progAct}" onchange="updateConn(${idx},'progAct',this.value)">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="phase-card">
+                            <div class="phase-title">🏠 B. House Connection to Service Pit Link</div>
+                            <div class="form-row" style="margin:0;">
+                                <div class="form-group">
+                                    <label>Prog Target</label>
+                                    <input type="number" value="${row.progTargetB||''}" onchange="updateConn(${idx},'progTargetB',this.value)">
+                                </div>
+                                <div class="form-group">
+                                    <label>Progress Act</label>
+                                    <input type="number" value="${row.progActB||''}" onchange="updateConn(${idx},'progActB',this.value)">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateConn(idx, field, value) {
+            appData.connectionRows[idx][field] = value;
+            saveToStorage();
+        }
+        function deleteConn(idx) {
+            appData.connectionRows.splice(idx, 1);
+            renderConnectionRows();
+            saveToStorage();
+        }
+
+        // ===================== RENDER ALL =====================
+        function renderAllRows() {
+            renderPipeRows();
+            renderManholeRows();
+            renderInspectionPitRows();
+            renderConnectionRows();
+        }
+
+        // ===================== SAVE =====================
+        function saveAllData() {
+            saveToStorage();
+            showToast('💾 Active Segment Work Matrix saved successfully!');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // ===================== DASHBOARD =====================
+        function refreshDashboard() {
+            const rows = [];
+            let totalItems = 0, completed = 0, pending = 0;
+
+            // Pipe Laying
+            appData.pipeRows.forEach(r => {
+                const boq = parseFloat(r.boq) || 0;
+                const before = parseFloat(r.dailyProgBefore) || 0;
+                const after = parseFloat(r.dailyProgAfter) || 0;
+                const cumul = after;
+                const rem = Math.max(0, boq - cumul);
+                const pct = boq > 0 ? ((cumul / boq) * 100).toFixed(1) : 0;
+                const status = pct >= 100 ? 'Complete' : (cumul > 0 ? 'In Progress' : 'Pending');
+                if (status === 'Complete') completed++; else pending++;
+                totalItems++;
+
+                const diaDisplay = r.pipeDia === 'OTHER' ? (r.pipeDiaOther || 'Other') : r.pipeDia;
+
+                rows.push({
+                    group: appData.supervisingGroup, segment: appData.activeSegment,
+                    roadNo: r.roadNo, structureId: 'N/A', category: 'PIPE LAYING',
+                    desc: 'Pipeline Laying', dia: diaDisplay, unit: 'm',
+                    boq, cumul, rem, pct, status
+                });
+            });
+
+            // Manhole
+            appData.manholeRows.forEach(r => {
+                const phases = r.phases || [0,0,0,0];
+                const allComplete = phases.every(p => p === 2);
+                const anyPending = phases.some(p => p === 1);
+                const status = allComplete ? 'Complete' : (anyPending ? 'In Progress' : 'Pending');
+                const pct = allComplete ? 100 : (phases.filter(p=>p===2).length / 4 * 100).toFixed(1);
+                const boq = parseFloat(r.boq) || 1;
+                const cumul = allComplete ? boq : 0;
+                const rem = boq - cumul;
+                if (status === 'Complete') completed++; else pending++;
+                totalItems++;
+
+                rows.push({
+                    group: appData.supervisingGroup, segment: appData.activeSegment,
+                    roadNo: r.roadNo, structureId: r.manholeId, category: 'MANHOLE',
+                    desc: 'Top slab casting and Backfilling', dia: r.dia + (r.dia?' (RCC)':''), unit: 'Nos',
+                    boq, cumul, rem, pct, status
+                });
+            });
+
+            // Inspection Pit
+            appData.inspectionPitRows.forEach(r => {
+                const phases = r.phases || [0,0,0,0];
+                const allComplete = phases.every(p => p === 2);
+                const anyPending = phases.some(p => p === 1);
+                const status = allComplete ? 'Complete' : (anyPending ? 'In Progress' : 'Pending');
+                const pct = allComplete ? 100 : (phases.filter(p=>p===2).length / 4 * 100).toFixed(1);
+                const boq = parseFloat(r.boq) || 1;
+                const cumul = allComplete ? boq : 0;
+                const rem = boq - cumul;
+                if (status === 'Complete') completed++; else pending++;
+                totalItems++;
+
+                rows.push({
+                    group: appData.supervisingGroup, segment: appData.activeSegment,
+                    roadNo: r.roadNo, structureId: r.pitId, category: 'INSPECTION PIT',
+                    desc: 'Inspection Pit Construction', dia: r.dia, unit: 'Nos',
+                    boq, cumul, rem, pct, status
+                });
+            });
+
+            // Connection - Each row counts as 1 item regardless of BOQ
+            appData.connectionRows.forEach(r => {
+                const boq = 1; // Each connection row counts as 1
+                const actA = parseFloat(r.progAct) || 0;
+                const actB = parseFloat(r.progActB) || 0;
+                const targetA = parseFloat(r.progTarget) || 0;
+                const targetB = parseFloat(r.progTargetB) || 0;
+
+                // Connection is complete if both links have actual >= target (or if targets are 0, check if any progress)
+                let isComplete = false;
+                if (targetA > 0 && targetB > 0) {
+                    isComplete = (actA >= targetA) && (actB >= targetB);
+                } else if (targetA > 0) {
+                    isComplete = actA >= targetA;
+                } else if (targetB > 0) {
+                    isComplete = actB >= targetB;
+                } else {
+                    isComplete = (actA > 0 || actB > 0);
+                }
+
+                const status = isComplete ? 'Complete' : ((actA > 0 || actB > 0) ? 'In Progress' : 'Pending');
+                const pct = isComplete ? 100 : 0;
+                const cumul = isComplete ? 1 : 0;
+                const rem = isComplete ? 0 : 1;
+
+                if (status === 'Complete') completed++; else pending++;
+                totalItems++;
+
+                rows.push({
+                    group: appData.supervisingGroup, segment: appData.activeSegment,
+                    roadNo: r.roadNo, structureId: r.targetId, category: 'CONNECTION',
+                    desc: 'Service Connection', dia: r.length + 'm', unit: 'Nos',
+                    boq, cumul, rem, pct, status
+                });
+            });
+
+            // Update stats
+            document.getElementById('dashTotalItems').textContent = totalItems;
+            document.getElementById('dashCompleted').textContent = completed;
+            document.getElementById('dashPending').textContent = pending;
+            const overall = totalItems > 0 ? ((completed / totalItems) * 100).toFixed(1) : 0;
+            document.getElementById('dashOverallProgress').textContent = overall + '%';
+
+            // Render registry table
+            document.getElementById('registryBody').innerHTML = rows.map(r => `
+                <tr>
+                    <td>${r.group}</td>
+                    <td>${r.segment}</td>
+                    <td>${r.roadNo}</td>
+                    <td>${r.structureId}</td>
+                    <td><span class="segment-badge">${r.category}</span></td>
+                    <td>${r.desc}</td>
+                    <td>${r.dia}</td>
+                    <td>${r.unit}</td>
+                    <td>${r.boq}</td>
+                    <td>${r.cumul}</td>
+                    <td>${r.rem}</td>
+                    <td>${r.pct}%</td>
+                    <td><span class="status-badge ${r.status.toLowerCase().replace(' ','-')}">${r.status}</span></td>
+                    <td><div class="progress-bar"><div class="fill" style="width:${r.pct}%"></div></div></td>
+                </tr>
+            `).join('');
+
+            // Segment summary
+            const segments = {};
+            rows.forEach(r => {
+                if (!segments[r.segment]) segments[r.segment] = {pipe:0, manhole:0, pit:0, conn:0, totalPct:0, count:0};
+                const s = segments[r.segment];
+                if (r.category === 'PIPE LAYING') s.pipe += r.boq;
+                if (r.category === 'MANHOLE') s.manhole += r.boq;
+                if (r.category === 'INSPECTION PIT') s.pit += r.boq;
+                if (r.category === 'CONNECTION') s.conn += r.boq;
+                s.totalPct += parseFloat(r.pct);
+                s.count++;
+            });
+
+            document.getElementById('summaryBody').innerHTML = Object.entries(segments).map(([seg, s]) => `
+                <tr>
+                    <td><strong>${seg}</strong></td>
+                    <td>${s.pipe}</td>
+                    <td>${s.manhole}</td>
+                    <td>${s.pit}</td>
+                    <td>${s.conn}</td>
+                    <td>${s.count > 0 ? (s.totalPct / s.count).toFixed(1) : 0}%</td>
+                </tr>
+            `).join('');
+        }
+
+        // ===================== EXCEL EXPORT =====================
+        function exportToExcel() {
+            refreshDashboard();
+            const tbody = document.getElementById('registryBody');
+            const rows = [];
+            const headers = ['Group','Segment','Road No','Structure ID','Category','Work Phase Description','Dia / Size','Unit','BOQ','Cumul.','Rem.','% Completed','Phase Status'];
+            rows.push(headers);
+
+            tbody.querySelectorAll('tr').forEach(tr => {
+                const cells = Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim());
+                rows.push(cells.slice(0, 13));
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Registry');
+
+            // Add summary sheet
+            const summaryRows = [['Segment','Pipe Laying (m)','Manholes','Inspection Pits','Connections','Overall %']];
+            document.querySelectorAll('#summaryBody tr').forEach(tr => {
+                summaryRows.push(Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()));
+            });
+            const ws2 = XLSX.utils.aoa_to_sheet(summaryRows);
+            XLSX.utils.book_append_sheet(wb, ws2, 'Summary');
+
+            XLSX.writeFile(wb, 'WD6B_Progress_Registry_' + appData.workingDate + '.xlsx');
+            showToast('📥 Excel file downloaded!');
+        }
+
+        // ===================== INIT =====================
+        window.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>
